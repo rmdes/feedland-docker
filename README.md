@@ -1,8 +1,12 @@
 # FeedLand Docker
 
-Production-ready Docker Compose deployment for [FeedLand](https://docs.feedland.com/).
+Production-ready Docker Compose deployment for [FeedLand](https://docs.feedland.com/) by [Dave Winer](http://scripting.com/).
 
 Four containers: **FeedLand** (Node.js app), **MySQL 8.0** (database), **Caddy** (reverse proxy with automatic HTTPS), **Mailpit** (built-in mail catcher).
+
+## Why This Repo
+
+This project builds on [scotthansonde/feedlandDockerCompose](https://github.com/scotthansonde/feedlandDockerCompose), the original Docker Compose setup for FeedLand. The original repo uses two Alpine init containers that install packages and download the database schema from GitHub on every startup, exposes FeedLand ports 1452/1462 and MySQL 3306 directly to the host bypassing TLS, ships dummy SMTP credentials that silently fail, has no healthcheck on FeedLand, no network segmentation, a hardcoded timezone, and makes Caddy an optional profile requiring manual activation. This repo eliminates all init containers with a single entrypoint script, vendors the schema so there's no runtime GitHub dependency, enforces network segmentation so only Caddy exposes ports 80/443, includes a built-in Mailpit mail catcher at `/mail` so email confirmation works out of the box without configuring an external SMTP provider, adds healthchecks on every service, and ships backup/migrate scripts — turning a fragile developer setup into a production-ready single-command deployment.
 
 ## Prerequisites
 
