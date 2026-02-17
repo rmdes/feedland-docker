@@ -1,0 +1,24 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Generated config (created at runtime by entrypoint.sh)
+config.json
+
+# Backups
+backups/
+
+# Docker runtime state
+docker-compose.override.yml
+
+# Logs
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~

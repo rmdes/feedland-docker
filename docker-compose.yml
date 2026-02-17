@@ -1,0 +1,106 @@
+services:
+  feedland:
+    image: scotthansonde/feedland
+    container_name: feedland
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      FEEDLAND_DOMAIN: ${FEEDLAND_DOMAIN:?Set FEEDLAND_DOMAIN in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-feedland}
+      MYSQL_USER: ${MYSQL_USER:-feedland}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      FEEDLAND_PRODUCT_NAME: ${FEEDLAND_PRODUCT_NAME:-FeedLand}
+      ENABLE_NEW_USERS: ${ENABLE_NEW_USERS:-true}
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_SENDER: ${MAIL_SENDER:-feedland@localhost}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - ./entrypoint.sh:/project/entrypoint.sh:ro
+      - ./emailtemplate.html:/project/emailtemplate.html:ro
+      - feedland-data:/project/privateFiles
+    entrypoint: ["/bin/bash", "/project/entrypoint.sh"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:1452/', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    restart: unless-stopped
+    networks:
+      - frontend
+      - backend
+
+  mysql:
+    image: mysql:8.0
+    container_name: feedland-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-feedland}
+      MYSQL_USER: ${MYSQL_USER:-feedland}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./db/conf/my.cnf:/etc/mysql/conf.d/feedland.cnf:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    restart: unless-stopped
+    networks:
+      - backend
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: feedland-caddy
+    depends_on:
+      feedland:
+        condition: service_healthy
+    environment:
+      FEEDLAND_DOMAIN: ${FEEDLAND_DOMAIN:?Set FEEDLAND_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+    networks:
+      - frontend
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: feedland-mailpit
+    environment:
+      MP_WEBROOT: /mail
+    restart: unless-stopped
+    networks:
+      - frontend
+      - backend
+
+volumes:
+  mysql-data:
+  feedland-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  frontend:
+  backend:

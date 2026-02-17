@@ -1,0 +1,25 @@
+{
+	# Uncomment for Let's Encrypt staging (avoids rate limits while testing):
+	# acme_ca https://acme-staging-v02.api.letsencrypt.org/directory
+}
+
+{$FEEDLAND_DOMAIN} {
+	# Mailpit web UI at /mail (built-in local mail catcher)
+	handle /mail* {
+		reverse_proxy mailpit:8025
+	}
+
+	# FeedLand WebSocket
+	@websockets {
+		header Connection *Upgrade*
+		header Upgrade    websocket
+	}
+	handle @websockets {
+		reverse_proxy feedland:1462
+	}
+
+	# FeedLand HTTP
+	handle {
+		reverse_proxy feedland:1452
+	}
+}
