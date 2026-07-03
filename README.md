@@ -6,7 +6,23 @@ Four containers: **FeedLand** (Node.js app), **MySQL 8.0** (database), **Caddy**
 
 ## Why This Repo
 
-This project builds on [scotthansonde/feedlandDockerCompose](https://github.com/scotthansonde/feedlandDockerCompose), the original Docker Compose setup for FeedLand. The original repo uses two Alpine init containers that install packages and download the database schema from GitHub on every startup, exposes FeedLand ports 1452/1462 and MySQL 3306 directly to the host bypassing TLS, ships dummy SMTP credentials that silently fail, has no healthcheck on FeedLand, no network segmentation, a hardcoded timezone, and makes Caddy an optional profile requiring manual activation. This repo eliminates all init containers with a single entrypoint script, vendors the schema so there's no runtime GitHub dependency, enforces network segmentation so only Caddy exposes ports 80/443, includes a built-in Mailpit mail catcher at `/mail` so email confirmation works out of the box without configuring an external SMTP provider, adds healthchecks on every service, and ships backup/migrate scripts — turning a fragile developer setup into a production-ready single-command deployment.
+This project builds on [scotthansonde/feedlandDockerCompose](https://github.com/scotthansonde/feedlandDockerCompose), the original Docker Compose setup for FeedLand, and on the Caddy configuration from Scott Hanson's [HTTPS guide](https://github.com/scripting/feedlandInstall/blob/main/docs/https.md) in the FeedLand install repo. The two setups have different goals: the original is a lean, dev-friendly way to get an instance up quickly, while this repo is tuned for running an always-on instance unattended. The differences:
+
+| Concern | feedlandDockerCompose | feedland-docker (this repo) |
+|---|---|---|
+| Config + schema setup | Helper containers render config and fetch `setup.sql` from GitHub at startup | Single entrypoint generates and validates `config.json`; schema vendored in-repo |
+| HTTPS / Caddy | Optional `caddy` profile, enabled via `COMPOSE_PROFILES` | Always on; HTTPS by default |
+| Published ports | App `1452`/`1462` and MySQL `3306` (localhost) published to host | Only Caddy `80`/`443` |
+| Docker networks | Single shared network | Segmented `frontend` / `backend` |
+| Healthchecks | MySQL | MySQL + FeedLand, with ordered startup |
+| Email (single-user / testing) | `query-pending-confirmations.sh` reads the pending code from the DB | Built-in Mailpit catcher at `/mail`; swap in real SMTP via `.env` |
+| Resource limits | — | Memory limits on app + MySQL |
+| Timezone | Fixed (`Europe/Berlin`) | `TZ` env, defaults to UTC |
+| Local HTTP dev mode | `generate-env.sh --http-localhost` | — |
+| Schema updates | Auto-fetches latest from upstream at startup | Vendored (re-vendor to update) |
+| Ops scripts | env + confirmations | env + backup + migrate |
+
+Each row is a trade-off, not a verdict — the original's runtime schema fetch tracks upstream automatically, and its localhost mode is a nice touch for local development. This repo trades some of that convenience for reproducibility and a smaller exposed surface.
 
 ## Prerequisites
 
