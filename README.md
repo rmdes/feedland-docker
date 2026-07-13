@@ -87,6 +87,52 @@ MAIL_SENDER=noreply@your-domain.com
 | `ENABLE_NEW_USERS` | `true` | Allow new user registrations |
 | `TZ` | `UTC` | Timezone (IANA format) |
 
+## Securing the Mailpit UI (`/mail`)
+
+FeedLand sign-in is passwordless: it emails a magic link, and clicking it logs you in — no password check afterward. When Mailpit is the mail catcher (the default), every one of those sign-in links lands in it. **Anyone who can open `/mail` can read another user's sign-in link and take over their account.** This isn't a theoretical risk on a publicly-reachable instance — it's the same as leaving login unauthenticated.
+
+For that reason, `/mail` is protected with HTTP basic auth via Caddy, using these `.env` variables:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MAILPIT_USER` | `mail` | Basic-auth username for `/mail` |
+| `MAILPIT_PASSWORD` | *(random)* | Plaintext password — shown once, save it |
+| `MAILPIT_PASSWORD_HASH` | *(generated)* | Bcrypt hash of the password; this is what Caddy actually checks |
+
+`./scripts/generate-env.sh` generates a random password and its bcrypt hash automatically and prints the credentials once at the end — save them. To set your own instead, hash it with:
+
+```bash
+docker run --rm caddy:2-alpine caddy hash-password --plaintext 'yourpassword'
+```
+
+and put the plaintext in `MAILPIT_PASSWORD` and the hash in `MAILPIT_PASSWORD_HASH`.
+
+**Important — escape every `$` as `$$` in `MAILPIT_PASSWORD_HASH`.** Docker Compose interpolates any `$name`-shaped substring it finds inside `.env` *values*, and bcrypt hashes are full of `$`-delimited fields (e.g. `$2a$14$tjDzswdOFUM...`), so a hash pasted in raw gets silently mangled before it ever reaches Caddy — basic auth then fails with no obvious cause. Double every `$` to `$$` when you add the hash by hand:
+
+```bash
+docker run --rm caddy:2-alpine caddy hash-password --plaintext 'yourpassword'
+# e.g. output: $2a$14$tjDzswdOFUM6b3v9s7xQyO...
+# write it into .env with every $ doubled:
+# MAILPIT_PASSWORD_HASH=$$2a$$14$$tjDzswdOFUM6b3v9s7xQyO...
+```
+
+`./scripts/generate-env.sh` does this escaping for you automatically. This is why `MAILPIT_PASSWORD_HASH` looks "doubled" if you open `.env` directly — that's expected, not a bug; Compose un-escapes `$$` back to a literal `$` when it passes the value through to the container. You can confirm the container sees the real, unescaped hash with `docker compose exec caddy printenv MAILPIT_PASSWORD_HASH`.
+
+**Upgrading an existing deployment:** `MAILPIT_PASSWORD_HASH` is now required — `docker compose up -d` will refuse to start the `caddy` service without it. Add all three variables to your existing `.env` before upgrading, remembering to double the `$` characters in the hash as described above:
+
+```bash
+docker run --rm caddy:2-alpine caddy hash-password --plaintext 'yourpassword'
+# then add to .env (double every $ in the hash!):
+#   MAILPIT_USER=mail
+#   MAILPIT_PASSWORD=yourpassword
+#   MAILPIT_PASSWORD_HASH=<output of the command above, with $ doubled to $$>
+docker compose up -d
+```
+
+**Rotating the credentials:** generate a new password and hash the same way, update `MAILPIT_PASSWORD` and `MAILPIT_PASSWORD_HASH` in `.env`, then `docker compose up -d` to restart Caddy with the new values.
+
+**Recommended for production:** configure a real SMTP relay (see the [SMTP](#smtp) section above) so sign-in links go straight to users' real inboxes instead of sitting in Mailpit. With real SMTP configured, Mailpit is no longer in the sign-in path — it's just a fallback catcher for anything that doesn't get routed elsewhere — but it stays basic-auth protected either way.
+
 ## Architecture
 
 ```

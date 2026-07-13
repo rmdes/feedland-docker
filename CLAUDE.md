@@ -13,6 +13,8 @@ Network segmentation:
 - `backend` network: feedland + mysql
 - Only Caddy exposes ports (80, 443)
 
+Mailpit's `/mail` UI is HTTP basic-auth protected in the Caddyfile (it exposes users' passwordless sign-in links); credentials live in `.env` as `MAILPIT_USER` / `MAILPIT_PASSWORD` / `MAILPIT_PASSWORD_HASH`.
+
 Config generation: `entrypoint.sh` generates `config.json` from env vars at startup (no init containers).
 
 Schema: vendored in `db/init/01-schema.sql` (not fetched from GitHub at runtime).

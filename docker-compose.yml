@@ -74,6 +74,8 @@ services:
         condition: service_healthy
     environment:
       FEEDLAND_DOMAIN: ${FEEDLAND_DOMAIN:?Set FEEDLAND_DOMAIN in .env}
+      MAILPIT_USER: ${MAILPIT_USER:-mail}
+      MAILPIT_PASSWORD_HASH: ${MAILPIT_PASSWORD_HASH:?Set MAILPIT_PASSWORD_HASH in .env (run scripts/generate-env.sh)}
     ports:
       - "80:80"
       - "443:443"

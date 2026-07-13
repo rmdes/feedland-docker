@@ -5,7 +5,12 @@
 
 {$FEEDLAND_DOMAIN} {
 	# Mailpit web UI at /mail (built-in local mail catcher)
+	# Protected with basic auth: Mailpit shows every outgoing email, including
+	# passwordless sign-in links, so it must not be publicly readable.
 	handle /mail* {
+		basic_auth {
+			{$MAILPIT_USER} {$MAILPIT_PASSWORD_HASH}
+		}
 		reverse_proxy mailpit:8025
 	}
 
